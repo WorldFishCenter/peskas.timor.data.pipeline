@@ -259,7 +259,7 @@ assert_taxa_coverage <- function(taxa, lw) {
       ". Every catch row of these taxa would weigh NA. Before changing any ",
       "code, check `metadata.fishbase.db_version`: a new FishBase release can ",
       "empty a family without removing its name. If the taxon's reference ",
-      "name is a family, add a genus-level alias in `taxa_search_aliases()`."
+      "name is a family, add an alias in `coasts::taxa_search_aliases()`."
     )
   }
 
@@ -311,6 +311,13 @@ get_taxa_expansion <- function(conf, expanded = NULL) {
 #' 50 codes over the same species. ASFIS is used because the WIO pipelines use
 #' it, not because it changes an answer.
 #'
+#' Four of Timor's codes are named at a rank the FishBase backbone does not
+#' carry, or under a name it spells differently: `TUN`, `SKH`, `LGE` and
+#' `CLP`. The expansion also searches them under the names in
+#' [coasts::taxa_search_aliases()], the list every Peskas pipeline shares.
+#' `TUN` is 56% of landed weight, so its five genera are a fishery decision
+#' (taken with the user on 2026-09-05).
+#'
 #' @param conf The configuration file.
 #' @return A tibble with `alpha3_code` and `scientific_name`.
 #' @keywords helper
@@ -352,73 +359,7 @@ get_taxa_list <- function(conf) {
     )
   }
 
-  dplyr::bind_rows(
-    named,
-    dplyr::filter(
-      taxa_search_aliases(),
-      .data$alpha3_code %in% codes$alpha3_code
-    )
-  ) %>%
-    dplyr::distinct()
-}
-
-#' Extra names to search for codes ASFIS names in a rank FishBase does not carry
-#'
-#' [coasts::expand_taxonomic_info()] matches against the FishBase / SeaLifeBase
-#' backbone at species, genus, family, order and class only. Four of Timor's
-#' codes are named at some other rank, or under a name the backbone has since
-#' revised, and resolve to nothing on the ASFIS name alone. These rows are added
-#' to the search list; they do not replace the ASFIS name, and nothing about the
-#' published taxon codes changes.
-#'
-#' | code | ASFIS name | rank | searched instead |
-#' |---|---|---|---|
-#' | `TUN` | `Thunnini` | tribe | the tribe's five genera |
-#' | `SKH` | `Selachimorpha (Pleurotremata)` | superorder | `Carcharhiniformes` |
-#' | `LGE` | `Leiognathus equulus` | superseded binomial | `Leiognathidae` |
-#' | `CLP` | `Clupeidae` | family, since split | `Dorosomatidae` too |
-#'
-#' `TUN` is 56% of landed weight, so its pool is a fishery decision, taken with
-#' the user on 2026-09-05. `Thunnini` is the tribe *Allothunnus, Auxis,
-#' Euthynnus, Katsuwonus, Thunnus* — which is what Timor's "Tunas nei" lands.
-#' Mozambique recodes `TUN` to `TUS` (*Thunnus* alone), which would drop skipjack
-#' and frigate tuna; the ASFIS family `Scombridae` would pull in the mackerels
-#' Timor already codes separately as `RAX`. Measured at 25 cm: 249 g for the
-#' tribe, 249 g for *Thunnus*, 172 g for `Scombridae`.
-#'
-#' `CLP` is the one that is not a rank problem but a **stale name**. FishBase's
-#' 2022 revision moved the tropical sardines — *Sardinella*, *Amblygaster*,
-#' *Herklotsichthys*, *Nematalosa*, *Tenualosa* — out of `Clupeidae` into
-#' `Dorosomatidae`, while FAO still files them all under `CLUPEIDAE`. What is
-#' left in FishBase's `Clupeidae` is 15 mostly temperate species, so Timor's
-#' second-largest taxon was being priced off 114 records of *Clupea harengus* and
-#' 36 of *Sprattus sprattus*. Searching both families restores 123 area-57/71
-#' records over 25 Indo-Pacific species. There is no ASFIS code that says
-#' "Indo-Pacific herrings and sardines" *and* resolves in FishBase — `DCX`/`CLU`
-#' (`Clupeoidei`) are a suborder and match nothing, `DAG` is the freshwater
-#' Lake Tanganyika sardine, and `SIX` (*Sardinella* spp) would rename a published
-#' taxon key and drop the herrings the label names. So the fix belongs here and
-#' the frame stays as it is.
-#'
-#' `MZZ` (`Actinopterygii`, a class FishBase files as `Teleostei`) and `SWX`
-#' (`Algae`) have no honest substitute and are left unresolved, as they have
-#' always been — see [assert_taxa_coverage()]. Mozambique drops `MZZ` outright.
-#'
-#' @return A tibble with `alpha3_code` and `scientific_name`.
-#' @keywords helper
-#' @noRd
-taxa_search_aliases <- function() {
-  dplyr::tribble(
-    ~alpha3_code , ~scientific_name    ,
-    "TUN"        , "Allothunnus"       ,
-    "TUN"        , "Auxis"             ,
-    "TUN"        , "Euthynnus"         ,
-    "TUN"        , "Katsuwonus"        ,
-    "TUN"        , "Thunnus"           ,
-    "SKH"        , "Carcharhiniformes" ,
-    "LGE"        , "Leiognathidae"     ,
-    "CLP"        , "Dorosomatidae"
-  )
+  dplyr::distinct(named)
 }
 
 #' Collapse length-weight coefficients to one pair per taxon

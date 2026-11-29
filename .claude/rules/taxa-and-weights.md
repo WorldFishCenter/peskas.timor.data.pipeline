@@ -24,11 +24,12 @@ the same 50 codes over the same species. Join on `Alpha3_Code`, never
 FAO areas **57 and 71**, from `metadata.fishbase.fao_areas`, with
 `filter_by_area = TRUE`.
 
-## `taxa_search_aliases()` is the load-bearing part
+## `coasts::taxa_search_aliases()` is the load-bearing part
 
 `coasts::expand_taxonomic_info()` matches the FishBase backbone at species / genus /
 family / order / class only, and FAO names several taxa at ranks that backbone
-has no column for. Aliases are **additive** — extra search names for a code,
+has no column for. The aliases live in coasts (>= 4.29.0), shared by every
+pipeline, and the expansion adds them itself. Aliases are **additive** — extra search names for a code,
 never a replacement — so nothing that already resolves can regress and **no
 published taxon code changes**. This is deliberately *not* Mozambique's
 approach, which recodes `catch_taxon` in the data (`TUN` → `TUS`, `SKH` →
@@ -38,7 +39,7 @@ approach, which recodes `catch_taxon` in the data (`TUN` → `TUS`, `SKH` →
 |---|---|---|---|
 | `TUN` | `Thunnini` | tribe — no such rank | the tribe's 5 genera |
 | `SKH` | `Selachimorpha (Pleurotremata)` | superorder | `Carcharhiniformes` |
-| `LGE` | `Leiognathus equulus` | binomial FishBase has revised | `Leiognathidae` |
+| `LGE` | `Leiognathus equulus` | FishBase spells it `equula` | `Leiognathus equula` (the species; the family until 2026-11) |
 | `CLP` | `Clupeidae` | **stale family**, see below | `Dorosomatidae` too |
 
 `TUN` is **56% of landed weight**, so its pool is a fishery decision: the tribe
@@ -94,10 +95,9 @@ overestimates weight, because FL and SL are shorter (medians 0.958 TL and
   invertebrate.
 
 `coasts::expand_taxonomic_info()` warns about names it cannot match, and for Timor it
-always names six: `Algae`, `Brachyura`, `Actinopterygii`, `Selachimorpha
-(Pleurotremata)`, `Leiognathus equulus`, `Thunnini`. **That is expected, not a
-fault.** Four resolve through `taxa_search_aliases()` instead and `CRA` through
-the curated table; only `MZZ` and `SWX` genuinely have nothing.
+names three: `Algae`, `Brachyura`, `Actinopterygii`. **That is expected, not a
+fault.** `CRA` resolves through the curated table; only `MZZ` and `SWX`
+genuinely have nothing. Names found through an alias are not listed.
 
 ## The FishBase release is pinned, and must stay that way
 

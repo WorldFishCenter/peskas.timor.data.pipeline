@@ -1,3 +1,9 @@
+# peskas.timor.data.pipeline 5.10.2
+
+## Common ponyfish weighed as its own species
+
+* **CHANGED** Common ponyfish are weighed with the length-weight numbers of their own species, instead of an average over the whole ponyfish family: a 12 cm fish now weighs 29.9 g instead of 27.9 g. Their recorded weight rises by about 9%, 0.02% of Timor-Leste's catch. The names searched in FishBase now come from one list shared by every Peskas country.
+
 # peskas.timor.data.pipeline 5.10.1
 
 ## Reviewers' decisions saved during a run are kept

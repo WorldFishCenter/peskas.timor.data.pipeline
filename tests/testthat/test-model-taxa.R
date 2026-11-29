@@ -59,19 +59,19 @@ test_that("MZZ and SWX are exempt, and are the only exemptions", {
   )
 })
 
-test_that("the search aliases are additive and cover only the four known codes", {
-  a <- peskas.timor.data.pipeline:::taxa_search_aliases()
+test_that("the shared aliases keep Timor's four codes as decided", {
+  a <- coasts::taxa_search_aliases()
 
-  expect_setequal(unique(a$alpha3_code), c("TUN", "SKH", "LGE", "CLP"))
   # The tribe Thunnini is five genera; TUN is 56% of landed weight and pooling
   # the wrong ones moves national catch by ~10%.
   expect_setequal(
     a$scientific_name[a$alpha3_code == "TUN"],
     c("Allothunnus", "Auxis", "Euthynnus", "Katsuwonus", "Thunnus")
   )
-  # CLP keeps Clupeidae from ASFIS and *adds* Dorosomatidae; if this ever
-  # became a replacement, the published taxon would change.
+  # Added to Clupeidae from ASFIS, never replacing it.
   expect_identical(a$scientific_name[a$alpha3_code == "CLP"], "Dorosomatidae")
+  expect_identical(a$scientific_name[a$alpha3_code == "LGE"], "Leiognathus equula")
+  expect_identical(a$scientific_name[a$alpha3_code == "SKH"], "Carcharhiniformes")
 })
 
 test_that("the curated coefficients ship with the package and are usable", {
