@@ -1,3 +1,13 @@
+# peskas.timor.data.pipeline 5.11.0
+
+## Timor-Leste ready for the Peskas dashboard
+
+* **NEW** Timor-Leste's dashboard data come by municipality, with Atauro on its own, and take their catch, revenue and trip estimates from the Timor portal's model.
+* **NEW** The dashboard data include the nutrients of each species and the catch by fishing habitat, as for the other countries.
+* **CHANGED** In the API and the Dataverse release, the habitats "Deep" and "Beach" are now called "Open sea" and "Shore", the names the other countries use. The Timor portal keeps its names.
+* **CHANGED** The API's monthly averages by municipality now count all the municipality's trips rather than its landing sites: 65 of 1,368 months move slightly.
+* **FIXED** A trip with no number of fishers or trip duration no longer leaves its month in the API without those averages: about 590 months gain them.
+
 # peskas.timor.data.pipeline 5.10.2
 
 ## Common ponyfish weighed as its own species

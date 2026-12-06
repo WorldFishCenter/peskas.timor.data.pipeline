@@ -260,13 +260,12 @@ jobs:
         run: echo "R_CONFIG_ACTIVE=production" >> $GITHUB_ENV
       - name: Call summarize_data()
         run: Rscript -e 'coasts::summarize_data(log_threshold = logger::INFO, package = "peskas.timor.data.pipeline")'
-      - name: Call generate_fleet_analysis()
-        run: Rscript -e 'coasts::generate_fleet_analysis(log_threshold = logger::INFO, package = "peskas.timor.data.pipeline")'
 
   # `export_portal()` does two things: it uploads `timor_monthly_summaries_map`
   # to the coasts bucket, which is what puts Timor on the multi-country portal,
-  # and it pushes five collections to the `dashboard` database. The Timor portal
-  # is not involved — that is `export-trips`, which writes `portal-*.json`.
+  # and it pushes the dashboard's collections to the `dashboard` database, with
+  # the model's estimates (hence `needs: model-indicators`). The Timor portal is
+  # not involved — that is `export-trips`, which writes `portal-*.json`.
   export-surveys-portal:
     name: Export aggregated data
     needs: [summarize-model-data, model-indicators]
@@ -280,11 +279,12 @@ jobs:
       - name: Set env to production
         if: endsWith(github.ref, '/main')
         run: echo "R_CONFIG_ACTIVE=production" >> $GITHUB_ENV
+      - name: Call export_dashboard_estimates()
+        run: Rscript -e 'peskas.timor.data.pipeline::export_dashboard_estimates(log_threshold = logger::INFO)'
       - name: Call export_portal()
         run: Rscript -e 'coasts::export_portal(log_threshold = logger::INFO, package = "peskas.timor.data.pipeline")'
-      # Replaces the per-post district-months export_portal() just wrote with
-      # per-region rows and this pipeline's own estimates. The API serves the
-      # newest file, so this must run after export_portal(), in the same job.
+      # The API's only Timor district-months file: export_portal() writes none
+      # (`api.own_district_months`), so a failure here keeps the last good one.
       - name: Call export_api_district_months()
         run: Rscript -e 'peskas.timor.data.pipeline::export_api_district_months(log_threshold = logger::INFO)'
       # Every way this export can fail renders as polygons with no data on the
@@ -295,6 +295,11 @@ jobs:
           Rscript -e 'r <- tinytest::run_test_file(system.file("tinytest/test_coasts_metrics.R",
           package = "peskas.timor.data.pipeline"));
           if (any(!vapply(r, isTRUE, logical(1)))) quit(status = 1)'
+      - name: Check the portal against the data dictionary
+        if: endsWith(github.ref, '/main')
+        run: |
+          Rscript -e 'for (f in c("prod_check.R", "portal.odcs.json")) download.file(paste0("https://raw.githubusercontent.com/WorldFishCenter/peskas-context/main/dictionary/", f), f, quiet = TRUE)'
+          Rscript prod_check.R peskas.timor.data.pipeline
 
   merge-trips:
     name: Merge trips

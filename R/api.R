@@ -80,11 +80,12 @@ export_api_validated <- function(log_threshold = logger::DEBUG) {
 #' Export Timor's district-months to the cross-country API bucket
 #'
 #' Writes the API's district-months (`timor/aggregated/district-months`) with
-#' one row per reporting region and month, in place of the per-post rows
-#' `coasts::export_portal()` writes just before it: Timor counts its boats, and
-#' this pipeline models its catch, per municipality. The survey figures are the
-#' posts' (`coasts::summarize_data()`) put together per region, each post
-#' weighted by its surveyed trips. The estimates are this pipeline's own
+#' one row per reporting region and month, the only such file for Timor:
+#' `coasts::export_portal()` writes none (config `api.own_district_months`).
+#' Timor counts its boats, and this pipeline models its catch, per
+#' municipality. The survey figures are
+#' `coasts::summarize_data()`'s, one row per municipality and month (config
+#' `surveys.summaries.dashboard_districts`). The estimates are this pipeline's own
 #' ([estimate_fishery_indicators()]), the Timor portal's. Same 23 columns as the
 #' other countries; `gaul_2_*` is empty except on Atauro, because a Timor region
 #' is a GAUL level 1 unit and has no level 2 code of its own, and `sampling_rate`
@@ -128,10 +129,8 @@ export_api_district_months <- function(log_threshold = logger::DEBUG) {
   invisible(NULL)
 }
 
-# The posts' survey summaries put together per reporting region and month,
-# beside the model's municipal estimates (`get_models()$municipal`).
-api_district_months <- function(districts, municipal) {
-  estimates <- purrr::imap_dfr(municipal, function(x, region) {
+municipal_estimates <- function(municipal) {
+  purrr::imap_dfr(municipal, function(x, region) {
     dplyr::transmute(
       x$aggregated,
       reporting_region = region,
@@ -142,6 +141,11 @@ api_district_months <- function(districts, municipal) {
       estimated_revenue = .data$catch_price
     )
   })
+}
+
+# The municipalities' survey summaries beside the model's estimates.
+api_district_months <- function(districts, municipal) {
+  estimates <- municipal_estimates(municipal)
   # API name = summaries name.
   means <- c(
     mean_n_fishers = "n_fishers",
@@ -153,14 +157,15 @@ api_district_months <- function(districts, municipal) {
     mean_rpue = "mean_rpue"
   )
 
-  districts |>
+  months <- districts |>
     dplyr::filter(!is.na(.data$gaul_2_code)) |>
     frame_reporting_region() |>
+    dplyr::rename(dplyr::all_of(means)) |>
     dplyr::mutate(
       month = lubridate::as_date(.data$date),
       n_submissions = dplyr::coalesce(.data$n_submissions, 0L),
-      # A region spans several posts, so it has no gaul_2 of its own. Atauro is
-      # a post of Dili, so it keeps the real one.
+      # A municipality is a GAUL level 1 unit, so it has no gaul_2 of its own.
+      # Atauro is a sub-district of Dili, so it keeps the real one.
       gaul_2_code = dplyr::if_else(
         .data$reporting_region == "Atauro",
         .data$gaul_2_code,
@@ -171,22 +176,13 @@ api_district_months <- function(districts, municipal) {
         .data$gaul_2_name,
         NA
       )
-    ) |>
-    dplyr::summarise(
-      dplyr::across(
-        dplyr::all_of(means),
-        ~ stats::weighted.mean(.x, .data$n_submissions, na.rm = TRUE)
-      ),
-      n_submissions = sum(.data$n_submissions),
-      .by = c(
-        "reporting_region",
-        "gaul_1_code",
-        "gaul_1_name",
-        "gaul_2_code",
-        "gaul_2_name",
-        "month"
-      )
-    ) |>
+    )
+  stopifnot(
+    "district summaries must come one row per municipality and month" =
+      !anyDuplicated(months[c("reporting_region", "month")])
+  )
+
+  months |>
     dplyr::left_join(estimates, by = c("reporting_region", "month")) |>
     dplyr::mutate(
       # A mean over no surveyed trips is NaN; the API reads it as empty.
@@ -215,6 +211,16 @@ api_district_months <- function(districts, municipal) {
       dplyr::ends_with("_fao")
     ) |>
     dplyr::arrange(.data$gaul_1_code, .data$gaul_2_code, .data$month)
+}
+
+# The names the other countries publish for the same habitat answers.
+api_habitat <- function(habitat) {
+  dplyr::case_match(
+    habitat,
+    "Deep" ~ "Open sea",
+    "Beach" ~ "Shore",
+    .default = habitat
+  )
 }
 
 # Project a long catch table (standard names, `catch_kg` in kilos) onto the
@@ -311,7 +317,7 @@ api_trips <- function(landings, conf) {
       trip_duration_hrs = .data$trip_duration,
       .data$gear,
       .data$vessel_type,
-      .data$catch_habitat,
+      catch_habitat = api_habitat(.data$catch_habitat),
       catch_outcome = as.integer(.data$catch_outcome),
       n_catch = as.integer(.data$n_catch),
       .data$catch_taxon,

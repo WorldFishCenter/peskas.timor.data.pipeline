@@ -14,12 +14,81 @@ frame_reporting_region <- function(geo) {
     reporting_region = dplyr::case_when(
       # Atauro is a gaul_2 of Dili, but a reporting region of its own here
       .data$gaul_2_name == "Atauro" ~ "Atauro",
-      .data$gaul_1_name == "Liqui\u00E7\u00E1" ~ "Liquica",
-      .data$gaul_1_name == "Laut\u00E9m" ~ "Lautem",
-      .data$gaul_1_name == "Oecussi" ~ "Oecusse",
-      TRUE ~ .data$gaul_1_name
+      TRUE ~ gaul_region_name(.data$gaul_1_name)
     )
   )
+}
+
+# The GAUL level 1 name of each reporting region published without diacritics.
+region_to_gaul <- c(
+  Liquica = "Liqui\u00E7\u00E1",
+  Lautem = "Laut\u00E9m",
+  Oecusse = "Oecussi"
+)
+
+region_gaul_name <- function(region) {
+  dplyr::coalesce(unname(region_to_gaul[region]), region)
+}
+
+gaul_region_name <- function(gaul) {
+  gaul_to_region <- stats::setNames(names(region_to_gaul), region_to_gaul)
+  dplyr::coalesce(unname(gaul_to_region[gaul]), gaul)
+}
+
+#' Export Timor's catch estimates for the dashboard
+#'
+#' Writes the estimates `coasts::export_portal()` joins to the dashboard's
+#' summaries (`surveys.aggregated`): one row per municipality and month from
+#' this pipeline's model ([estimate_fishery_indicators()]), keyed by GAUL name,
+#' in the columns of coasts' GPS tracker method. See `.claude/rules/pds.md` for
+#' why the model and not that method.
+#'
+#' @inheritParams export_api_raw
+#' @return no outputs. This function is used for its side effects.
+#' @keywords workflow export
+#' @export
+export_dashboard_estimates <- function(log_threshold = logger::DEBUG) {
+  logger::log_threshold(log_threshold)
+  conf <- read_config()
+
+  estimates <- dashboard_estimates(get_models(conf)$municipal)
+  # No tracker trips placed in any municipality, for coasts' collection stats.
+  fleet <- dplyr::tibble(
+    gaul_2_name = character(),
+    date_month = lubridate::as_datetime(character()),
+    sample_total_trips = integer(),
+    sample_boats_tracked = integer()
+  )
+  filename <- add_version(
+    conf$surveys$aggregated$file_prefix,
+    extension = "rds"
+  )
+  readr::write_rds(
+    list(district_totals = estimates, fleet_estimates = fleet),
+    filename
+  )
+  logger::log_info("Uploading {filename} to cloud storage")
+  coasts::upload_cloud_file(
+    file = filename,
+    provider = conf$storage$google$key,
+    options = conf$storage$google$options
+  )
+  file.remove(filename)
+  invisible(NULL)
+}
+
+# The model's estimates in the columns coasts' GPS tracker method writes
+# (`district_totals`), keyed by GAUL name and UTC month, as export_portal() joins.
+dashboard_estimates <- function(municipal) {
+  municipal_estimates(municipal) |>
+    dplyr::transmute(
+      gaul_2_name = region_gaul_name(.data$reporting_region),
+      date_month = lubridate::as_datetime(.data$month),
+      estimated_total_trips = .data$estimated_fishing_trips,
+      estimated_total_catch_kg = .data$estimated_catch_tn * 1000,
+      estimated_total_revenue = .data$estimated_revenue,
+      sampling_rate = NA_real_
+    )
 }
 
 # Registered boats per reporting region, from the Airtable frame census

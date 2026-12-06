@@ -56,7 +56,7 @@ All have happened here; detail in the named `.claude/rules/` file.
 | An **unpinned FishBase release** changed published catch on a container rebuild, dropping a taxon worth 5% of landed weight from the portal | `taxa-and-weights.md` |
 | An **unset `metadata.fishbase.fao_areas`** silently filters Timor on the Indian Ocean pair the WIO repos use | `config-and-secrets.md` |
 | **`tinytest::run_test_file()` sets no exit status** — the test steps reported success regardless of what they found | `validation.md` |
-| An **allowlist** of PDS customers discards the trip history of any tracker later reassigned. `pds$exclude_customers` selects trips; `pds$fleet_customers` is a separate device roster for `coasts::generate_fleet_analysis()` and is correctly an allowlist | `pds.md` |
+| An **allowlist** of PDS customers discards the trip history of any tracker later reassigned. `pds$exclude_customers` selects trips | `pds.md` |
 | **`harmonise_v2()`/`harmonise_v3()` are not `map_surveys()`** — they reconcile form versions, not labels | `surveys.md` |
 
 ## Pipeline
@@ -74,13 +74,13 @@ validate-landings ├── export-api
                         ├── model-indicators
                         └── export-trips (also needs model-indicators)
 
-export-api + preprocess-pds-data -> summarize-model-data -> export-surveys-portal
+export-api + preprocess-pds-data -> summarize-model-data -> export-surveys-portal (also needs model-indicators)
 ```
 
 `summarize-model-data` and `export-surveys-portal` are the shared coasts chain
-(`summarize_data()` -> `generate_fleet_analysis()` -> `export_portal()`), as in
-the other three countries: they put Timor on the coasts portal and fill the
-`dashboard` MongoDB. **Neither feeds `peskas.timor.portal.v2`**; that is
+(`summarize_data()` -> `export_portal()`), with the model's estimates in place
+of the GPS tracker method's (`pds.md`): they put Timor on the coasts portal and
+fill the `dashboard` MongoDB, per municipality. **Neither feeds `peskas.timor.portal.v2`**; that is
 `export-trips`, which writes `portal-*.json` to the public bucket.
 
 `data-report` and `dataverse-upload` run in the

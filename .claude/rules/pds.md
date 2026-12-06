@@ -57,24 +57,29 @@ the export path.
 The single definition of Timor's twelve published reporting regions from the
 frame's `geo`: Atauro by `gaul_2_name` (a GAUL sub-district of Dili that Timor
 reports separately), then `Lautém` / `Liquiçá` / `Oecussi` recoded to the
-published spellings. Four explicit cases, **not** an accent strip —
+published spellings (`region_to_gaul`, read both ways by `gaul_region_name()`
+and `region_gaul_name()`). Explicit names, **not** an accent strip —
 `iconv(x, "UTF-8", "ASCII//TRANSLIT")` yields `Laut'em` / `Liquic'a` on macOS
 and matches nothing.
 
-## `coasts::generate_fleet_analysis()` — coasts portal only
+## Dashboard estimates come from the model, not the GPS tracker method
 
-It runs in `summarize-model-data`, after `coasts::summarize_data()`, reading
-`conf$surveys$summaries` (`timor-summaries`) and the `conf$pds$fleet_customers`
-device roster (coasts >= 4.17.1; `pds$customers` cannot be set next to
-`exclude_customers`), and feeds the coasts portal through `coasts::export_portal()`.
-It is **not** used for `peskas.timor.portal.v2`, whose fleet totals come from
-`estimate_fishery_indicators()` (glmmTMB). Do not swap one for the other:
+`coasts::generate_fleet_analysis()` does not run for Timor. It raises catch
+with the boats tracked in the same month, and Timor has too few trackers for
+that: checked on 2026-12-04, all 2,280 post-months were empty, and no census
+boats matched its posts. `export_dashboard_estimates()` (`model-fishery.R`)
+writes the same `timor-aggregated` file instead, from
+`estimate_fishery_indicators()`'s municipal model, keyed by GAUL name
+(`region_gaul_name()`); the dashboard summaries come per municipality to match
+(`surveys.summaries.dashboard_districts`, coasts >= 4.30.0). The dashboard
+still labels these GPS tracker estimates, as the model's trips per boat come
+from the trackers' past activity. There is no FAO ARTFISH estimate.
 
-- It keys `boat_registry` on `gaul_2_name`. Since coasts 4.20.0 it reads the
-  boats from the census table `frame_units`, the same twelve rows
-  `get_registered_boats()` here reads (`geo.total_boats` is gone). The twelve
-  values sit one per reporting unit, but on `gaul_2` rows named `Atabae`,
-  `Bazartete`, `Cristo Rei`, `Barique/Natarbora`… — sub-districts, not Timor's
-  published `gaul_1`-plus-Atauro vocabulary, which `frame_reporting_region()`
-  bridges. Using its output on portal.v2 would rename all twelve regions.
-- The portal.v2 contract is the seven JSONs, not `<country>_fishery_metrics`.
+The file holds `district_totals`, in the columns coasts' method writes
+(`gaul_2_name`, `date_month`, `estimated_total_trips`,
+`estimated_total_catch_kg`, `estimated_total_revenue`, `sampling_rate`):
+`coasts::export_portal()` reads those, so a change on either side breaks the
+other. Beside it, an empty `fleet_estimates` (`gaul_2_name`, `date_month`,
+`sample_total_trips`, `sample_boats_tracked`) tells
+`coasts::export_collection_stats()` that no tracker trip is placed in a
+municipality; without it that step stops.

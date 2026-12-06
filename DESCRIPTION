@@ -1,7 +1,7 @@
 Package: peskas.timor.data.pipeline
 Title: Functions to Implement the Timor Small Scale Fisheries
     Data Pipeline
-Version: 5.10.2
+Version: 5.11.0
 Authors@R:
     c(person(given = "Lorenzo",
              family = "Longobardi",
@@ -30,7 +30,7 @@ Depends:
 Imports:
     Amelia,
     arrow,
-    coasts (>= 4.29.0),
+    coasts (>= 4.30.0),
     config,
     data.table,
     digest,

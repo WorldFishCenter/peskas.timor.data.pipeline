@@ -16,15 +16,16 @@ no outputs. This function is used for its side effects.
 }
 \description{
 Writes the API's district-months (\code{timor/aggregated/district-months}) with
-one row per reporting region and month, in place of the per-post rows
-\code{coasts::export_portal()} writes just before it: Timor counts its boats, and
-this pipeline models its catch, per municipality. The survey figures are the
-posts' (\code{coasts::summarize_data()}) put together per region, each post
-weighted by its surveyed trips. The estimates are this pipeline's own
+one row per reporting region and month, the only such file for Timor:
+\code{coasts::export_portal()} writes none (config \code{api.own_district_months}).
+Timor counts its boats, and this pipeline models its catch, per
+municipality. The survey figures are
+\code{coasts::summarize_data()}'s, one row per municipality and month (config
+\code{surveys.summaries.dashboard_districts}). The estimates are this pipeline's own
 (\code{\link[=estimate_fishery_indicators]{estimate_fishery_indicators()}}), the Timor portal's. Same 23 columns as the
-other countries; \verb{gaul_2_*} carries the reporting region, which for Timor is a
-GAUL level 1 municipality (Atauro keeps its own level 2 code), and
-\code{sampling_rate} and the FAO ARTFISH columns stay empty.
+other countries; \verb{gaul_2_*} is empty except on Atauro, because a Timor region
+is a GAUL level 1 unit and has no level 2 code of its own, and \code{sampling_rate}
+and the FAO ARTFISH columns stay empty.
 }
 \keyword{export}
 \keyword{workflow}

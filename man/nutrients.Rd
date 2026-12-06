@@ -4,9 +4,9 @@
 \alias{nutrients}
 \title{Nutrient composition and RDI}
 \description{
-Kept here rather than delegated to \code{coasts::enrich_taxa()}, which emits six
-nutrients against Timor's seven, has no selenium, does no unit conversion,
-and has no FAO food-composition override for the invertebrates FishBase
-cannot estimate.
+These feed the Timor portal (\verb{portal-*.json}) only; the dashboard's
+nutrients are coasts' taxa traits. Both read the invertebrates' FAO values
+from coasts' table. The rest stays here until the Timor portal retires: a
+candidate to move to coasts, which already computes the same nutrients.
 }
 \keyword{internal}
