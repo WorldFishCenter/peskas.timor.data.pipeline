@@ -1,9 +1,9 @@
 #' Nutrient composition and RDI
 #'
-#' Kept here rather than delegated to `coasts::enrich_taxa()`, which emits six
-#' nutrients against Timor's seven, has no selenium, does no unit conversion,
-#' and has no FAO food-composition override for the invertebrates FishBase
-#' cannot estimate.
+#' These feed the Timor portal (`portal-*.json`) only; the dashboard's
+#' nutrients are coasts' taxa traits. Both read the invertebrates' FAO values
+#' from coasts' table. The rest stays here until the Timor portal retires: a
+#' candidate to move to coasts, which already computes the same nutrients.
 #'
 #' @keywords internal
 #' @name nutrients
@@ -146,18 +146,10 @@ get_nutrients_table <- function(
 }
 #' Get FAO Food Composition Data
 #'
-#' This function retrieves and processes food composition data from the FAO database.
-#' It specifically focuses on marine food items such as octopus, squids, cockles, shrimps,
-#' crabs, and lobsters. The data is filtered, categorized for various nutrients
-#' including protein, calcium, iron, zinc, selenium, vitamin A, and omega-3 fatty acids.
-#'
-#' @details
-#' The function first reads a CSV file from a given URL using the `read_csv` function from
-#' the `readr` package. It then defines specific codes for various marine food groups:
-#' octopus, squids, cockles, shrimps, crabs, and lobsters. The FAO composition data is then
-#' filtered for these food items in their raw state. A new `interagency_code` is created
-#' for categorization purposes. The nutrients considered are protein, calcium,
-#' iron, zinc, selenium, vitamin A, and omega-3 fatty acids.
+#' The raw-flesh entries of the FAO/INFOODS fish and shellfish table for
+#' octopus, squids, cockles, shrimps, crabs and lobsters, from the table coasts
+#' ships (`fao-invertebrate-nutrients.csv`, coasts >= 4.30.0), under the taxon
+#' code each group lands as in Timor.
 #'
 #' @return
 #' A tibble with values for various nutrients for each category of marine
@@ -170,61 +162,24 @@ get_nutrients_table <- function(
 #' @keywords helper
 #' @export
 get_fao_composition <- function() {
-  fao_comp <- readr::read_csv(
-    "https://github.com/WorldFishCenter/timor.nutrients/raw/main/inst/fao_food_composition.csv"
+  timor_code <- c(
+    octopus = "OCZ",
+    squid = "IAX",
+    clam = "COZ",
+    shrimp = "PEZ",
+    crab = "CRA",
+    lobster = "SLV"
   )
-
-  octopus <- c("OCT", "OCT")
-  squids <- c("SQZ", "SQR", "OMZ", "CTL", "CTC")
-  cockles <- c("CLV", "SVE")
-  shrimps <- c(
-    "CSH",
-    "PAL",
-    "PAN",
-    "PRA",
-    "PEZ",
-    "ENS",
-    "MPM",
-    "MPN",
-    "PRB",
-    "WKP",
-    "PBA",
-    "GIT",
-    "TIP",
-    "PNV",
-    "SHS"
-  )
-  crabs <- c("CAD", "DUN", "CRE", "PCR", "SWM", "CRB", "SCD", "MUD")
-  lobsters <- c("NEX", "LBA", "LBE", "NEP", "VLO", "LOR")
-
-  fao_comp %>%
-    dplyr::rename(interagency_code = .data$integragency_code) %>%
-    dplyr::filter(.data$food_state == "r") %>%
-    dplyr::filter(
-      .data$interagency_code %in%
-        c(octopus, squids, cockles, shrimps, crabs, lobsters)
-    ) %>%
-    dplyr::mutate(
-      interagency_code = dplyr::case_when(
-        .data$interagency_code %in% octopus ~ "OCZ",
-        .data$interagency_code %in% squids ~ "IAX",
-        .data$interagency_code %in% cockles ~ "COZ",
-        .data$interagency_code %in% shrimps ~ "PEZ",
-        .data$interagency_code %in% crabs ~ "CRA",
-        .data$interagency_code %in% lobsters ~ "SLV",
-        TRUE ~ .data$interagency_code
-      )
-    ) %>%
-    # dplyr::group_by(.data$interagency_code) %>%
-    # dplyr::summarise(dplyr::across(.data$`protein(g)`:.data$`omega3(g)`, ~ median(.x, na.rm = TRUE))) %>%
-    dplyr::rename(
-      Protein_mu = .data$`protein(g)`,
-      Calcium_mu = .data$`calcium(mg)`,
-      Iron_mu = .data$`iron(mg)`,
-      Zinc_mu = .data$`zinc(mg)`,
-      Selenium_mu = .data$`selenium(mcg)`,
-      Vitamin_A_mu = .data$`vitaminA(mcg)`,
-      Omega_3_mu = .data$`omega3(g)`
-    ) %>%
-    dplyr::select(.data$interagency_code, .data$Protein_mu:.data$Omega_3_mu)
+  system.file("extdata", "fao-invertebrate-nutrients.csv", package = "coasts") |>
+    readr::read_csv(show_col_types = FALSE) |>
+    dplyr::transmute(
+      interagency_code = unname(timor_code[.data$group]),
+      Protein_mu = .data$protein_g,
+      Calcium_mu = .data$calcium_mg,
+      Iron_mu = .data$iron_mg,
+      Zinc_mu = .data$zinc_mg,
+      Selenium_mu = .data$selenium_ug,
+      Vitamin_A_mu = .data$vitamin_a_ug,
+      Omega_3_mu = .data$omega3_g
+    )
 }

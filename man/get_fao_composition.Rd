@@ -12,18 +12,10 @@ food items. The columns include \code{Protein_mu}, \code{Calcium_mu}, \code{Iron
 \code{Selenium_mu}, \code{Vitamin_A_mu}, and \code{Omega_3_mu}.
 }
 \description{
-This function retrieves and processes food composition data from the FAO database.
-It specifically focuses on marine food items such as octopus, squids, cockles, shrimps,
-crabs, and lobsters. The data is filtered, categorized for various nutrients
-including protein, calcium, iron, zinc, selenium, vitamin A, and omega-3 fatty acids.
-}
-\details{
-The function first reads a CSV file from a given URL using the \code{read_csv} function from
-the \code{readr} package. It then defines specific codes for various marine food groups:
-octopus, squids, cockles, shrimps, crabs, and lobsters. The FAO composition data is then
-filtered for these food items in their raw state. A new \code{interagency_code} is created
-for categorization purposes. The nutrients considered are protein, calcium,
-iron, zinc, selenium, vitamin A, and omega-3 fatty acids.
+The raw-flesh entries of the FAO/INFOODS fish and shellfish table for
+octopus, squids, cockles, shrimps, crabs and lobsters, from the table coasts
+ships (\code{fao-invertebrate-nutrients.csv}, coasts >= 4.30.0), under the taxon
+code each group lands as in Timor.
 }
 \examples{
 get_fao_composition()

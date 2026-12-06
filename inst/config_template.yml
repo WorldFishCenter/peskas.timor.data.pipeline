@@ -121,7 +121,9 @@ default:
     summaries:                                             # coasts::summarize_data()
       file_prefix: timor-summaries
       version: latest
-    aggregated:                                            # coasts::generate_fleet_analysis()
+      dashboard_districts:                                 # dashboard per municipality
+        keep_gaul_2: [Atauro]
+    aggregated:                                            # export_dashboard_estimates()
       file_prefix: timor-aggregated
       version: latest
     landings:
@@ -163,7 +165,6 @@ default:
     token: !expr Sys.getenv('PDS_TOKEN')
     secret: !expr Sys.getenv('PDS_SECRET')
     exclude_customers: []                                  # or `customers:` — one, not both
-    fleet_customers: []                                    # the fleet, for generate_fleet_analysis()
     pds_trips:
       file_prefix: pds-trips
       version: latest
@@ -185,6 +186,7 @@ default:
   # ===========================================================================
   api:
     url: https://api.peskas.org/api/v1                     # Timor-only: read by upload_dataverse()
+    own_district_months: true                              # coasts::export_portal() skips its district-months
     trips:
       raw:
         file_prefix: trips-raw
@@ -247,6 +249,8 @@ default:
             taxa_traits: taxa_traits
             length_summaries: length_summaries
             gear_taxa_summaries: gear_taxa_summaries
+            habitat_summaries: habitat_summaries
+            habitat_taxa_summaries: habitat_taxa_summaries
 
   # ===========================================================================
   # PDS STORAGE — separate bucket for GPS track objects
@@ -303,7 +307,7 @@ default:
       fao_areas: [57, 71]                                  # MUST be set: coasts falls back to [51, 57]
       db_version: "25.04"                                  # MUST be pinned: "latest" is not a fixed dataset
       taxa_enriched:
-        file_prefix: taxa-fishbase-enriched                # hub table of FishBase traits (coasts enrich_taxa())
+        file_prefix: taxa-fishbase-enriched-57-71          # hub table of FishBase traits for areas 57 and 71 (coasts enrich_taxa())
     coast_areas: {}                                        # Timor-only: landing site -> coast
     tracker_imeis:                                         # Timor-only: IMEI roster, see config.yml
       file_prefix: tracker-imeis

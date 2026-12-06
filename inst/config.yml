@@ -51,19 +51,20 @@ default:
   surveys:
 
     # The parquets `coasts::summarize_data()` writes to the country bucket, each
-    # named `<file_prefix>_<table>`. Only `_all_monthly_summaries` is read back,
-    # by `coasts::export_coasts_metrics()`; the others exist to fill a country
-    # dashboard, which Timor does not have. For the same reason
-    # `exclude_dashboard_ids` is unset: with no dashboard there is nothing to
-    # keep a survey form out of, and the coasts portal wants every form anyway.
+    # named `<file_prefix>_<table>`. `coasts::export_portal()` reads them for the
+    # Timor dashboard, `_all_monthly_summaries` for the coasts portal, and
+    # `export_api_district_months()` the districts summaries.
+    # `exclude_dashboard_ids` is unset: every form belongs on the dashboard.
     summaries:
       file_prefix: timor-summaries
       version: latest
+      # The dashboard shows municipalities, the unit the model estimates; Atauro
+      # reports on its own. `_all_monthly_summaries` keeps the posts.
+      dashboard_districts:
+        keep_gaul_2: [Atauro]
 
-    # `coasts::generate_fleet_analysis()` writes this; `coasts::export_portal()`
-    # reads it for the dashboard's estimated trips, catch tonnage and revenue.
-    # Distinct from `estimate_fishery_indicators()`, which models the same
-    # quantities for the Timor portal's own `portal-*.json` and is unaffected.
+    # The model's estimates for the dashboard (`export_dashboard_estimates()`),
+    # read by `coasts::export_portal()`.
     aggregated:
       file_prefix: timor-aggregated
       version: latest
@@ -140,10 +141,6 @@ default:
     exclude_customers:
       - "Traders"
       - "FSSP2: Traders"
-    # The fleet's current devices, for `coasts::generate_fleet_analysis()`: an
-    # allowlist is right here because fleet size is who owns a tracker now.
-    fleet_customers:
-      - "MAF / WorldFish"
     # Stage artefacts, read by `coasts::ingest_pds_trips()` and
     # `coasts::ingest_pds_tracks()`. Tracks are one `pds-tracks_<id>.parquet`
     # per trip and are not versioned, so a re-ingest overwrites.
@@ -169,6 +166,8 @@ default:
     # it, to read the column descriptions (`/metadata/landings`, open without a
     # key) for the README it publishes.
     url: https://api.peskas.org/api/v1
+    # This pipeline writes the API's district-months; coasts skips its own.
+    own_district_months: true
     trips:
       raw:
         file_prefix: trips-raw
@@ -281,9 +280,10 @@ default:
       db_version: "25.04"
 
       # Hub table of FishBase traits (enrich_taxa() in coasts) that
-      # coasts::summarize_data() turns into the dashboard's taxa traits.
+      # coasts::summarize_data() turns into the dashboard's taxa traits; the
+      # one for areas 57 and 71, as above.
       taxa_enriched:
-        file_prefix: taxa-fishbase-enriched
+        file_prefix: taxa-fishbase-enriched-57-71
 
     nutrients:
       RDI:
@@ -466,6 +466,8 @@ default:
             taxa_traits: taxa_traits
             length_summaries: length_summaries
             gear_taxa_summaries: gear_taxa_summaries
+            habitat_summaries: habitat_summaries
+            habitat_taxa_summaries: habitat_taxa_summaries
 
   pds_storage:
     google:

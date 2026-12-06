@@ -138,18 +138,19 @@ test_that("nesting the validated catch ignores the columns the API added", {
   expect_equal(nrow(nested$landing_catch[[1]]), 1L)
 })
 
-# Two posts of Baucau, Atauro and another post of Dili, in one month.
+# As coasts::summarize_data() writes them with `dashboard_districts`: each
+# municipality under its GAUL level 1 code and name, Atauro under its own.
 districts <- tidyr::tibble(
-  gaul_1_code = c("3086", "3086", "3089", "3089"),
-  gaul_1_name = c("Baucau", "Baucau", "Dili", "Dili"),
-  gaul_2_code = c("131687", "131690", "131705", "131706"),
-  gaul_2_name = c("Baucau", "Vemasse", "Atauro", "Cristo Rei"),
+  gaul_1_code = c("3086", "3089", "3089", "3093"),
+  gaul_1_name = c("Baucau", "Dili", "Dili", "Liqui\u00E7\u00E1"),
+  gaul_2_code = c("3086", "131705", "3089", "3093"),
+  gaul_2_name = c("Baucau", "Atauro", "Dili", "Liqui\u00E7\u00E1"),
   date = as.POSIXct("2026-01-01", tz = "UTC"),
-  n_submissions = c(30L, 10L, 12L, NA),
-  n_fishers = c(2, 4, 3, NA),
-  trip_duration_hrs = c(5, 5, 6, NA),
-  mean_catch_kg = c(20, 40, 15, NaN),
-  mean_catch_price = c(60, 100, 50, NaN),
+  n_submissions = c(40L, 12L, NA, 5L),
+  n_fishers = c(2.5, 3, NA, 2),
+  trip_duration_hrs = c(5, 6, NA, 4),
+  mean_catch_kg = c(25, 15, NaN, 10),
+  mean_catch_price = c(70, 50, NaN, 30),
   mean_price_kg = 3,
   mean_cpue = 1,
   mean_rpue = 2
@@ -164,7 +165,8 @@ model_month <- function(boats) {
 municipal <- list(
   Baucau = model_month(433),
   Atauro = model_month(348),
-  Dili = model_month(365)
+  Dili = model_month(365),
+  Liquica = model_month(300)
 )
 
 test_that("district-months are one row per reporting region, in 23 columns", {
@@ -179,16 +181,90 @@ test_that("district-months are one row per reporting region, in 23 columns", {
     "estimated_catch_tn_fao", "estimated_revenue_fao",
     "relative_error_catch_fao", "relative_error_revenue_fao"
   ))
-  # Baucau, then Dili's Atauro apart from the rest of Dili.
-  expect_equal(out$gaul_1_name, c("Baucau", "Dili", "Dili"))
-  # Only Atauro is a post of its own, so only it has a gaul_2.
-  expect_equal(out$gaul_2_name, c(NA, "Atauro", NA))
-  expect_equal(out$gaul_2_code, c(NA, "131705", NA))
-  expect_equal(out$n_submissions, c(40L, 12L, 0L))
-  # Each post weighted by its surveyed trips.
-  expect_equal(out$mean_catch_kg[1], (30 * 20 + 10 * 40) / 40)
+  # Baucau, then Dili's Atauro apart from the rest of Dili, then Liquiçá.
+  expect_equal(out$gaul_1_name, c("Baucau", "Dili", "Dili", "Liqui\u00E7\u00E1"))
+  # Only Atauro is a GAUL level 2 unit, so only it has a gaul_2.
+  expect_equal(out$gaul_2_name, c(NA, "Atauro", NA, NA))
+  expect_equal(out$gaul_2_code, c(NA, "131705", NA, NA))
+  expect_equal(out$n_submissions, c(40L, 12L, 0L, 5L))
+  expect_equal(out$mean_catch_kg[c(1, 2, 4)], c(25, 15, 10))
   # A region with no surveyed trip has no means, but keeps the model's figures.
   expect_true(is.na(out$mean_catch_kg[3]))
-  expect_equal(out$estimated_fishing_trips, c(4330, 3480, 3650))
-  expect_equal(out$estimated_catch_tn, c(5, 5, 5))
+  # Liquiçá meets the model's Liquica.
+  expect_equal(out$estimated_fishing_trips, c(4330, 3480, 3650, 3000))
+  expect_equal(out$estimated_catch_tn, c(5, 5, 5, 5))
+})
+
+test_that("district-months refuse summaries that are not per municipality", {
+  posts <- dplyr::mutate(
+    districts[c(1, 1), ],
+    gaul_2_code = c("131687", "131690"),
+    gaul_2_name = c("Baucau", "Vemasse")
+  )
+  expect_error(
+    peskas.timor.data.pipeline:::api_district_months(posts, municipal),
+    "one row per municipality and month"
+  )
+})
+
+test_that("habitats take the names the other countries publish", {
+  deep <- dplyr::mutate(bins, catch_habitat = c(rep("Deep", 5), "Beach"))
+  out <- peskas.timor.data.pipeline:::api_trips(deep, conf)
+  expect_equal(unique(out$catch_habitat), c("Open sea", "Shore"))
+  expect_equal(unique(api$catch_habitat), "Reef")
+})
+
+test_that("the dashboard's estimates are the model's, by GAUL name and UTC month", {
+  out <- peskas.timor.data.pipeline:::dashboard_estimates(
+    list(Lautem = model_month(433), Atauro = model_month(348))
+  )
+  expect_equal(out$gaul_2_name, c("Lautém", "Atauro"))
+  # The summaries' months are UTC midnight, which the dashboard joins on.
+  expect_equal(out$date_month, rep(as.POSIXct("2026-01-01", tz = "UTC"), 2))
+  expect_equal(out$estimated_total_trips, c(4330, 3480))
+  expect_equal(out$estimated_total_catch_kg, c(5000, 5000))
+  expect_equal(out$estimated_total_revenue, c(1e4, 1e4))
+})
+
+test_that("the dashboard's estimates come with an empty fleet", {
+  withr::local_dir(withr::local_tempdir())
+  written <- NULL
+  local_mocked_bindings(
+    read_config = function() {
+      list(
+        surveys = list(aggregated = list(file_prefix = "timor-aggregated")),
+        storage = list(google = list(key = "gcs", options = list()))
+      )
+    },
+    get_models = function(conf) {
+      list(municipal = list(Atauro = model_month(348)))
+    }
+  )
+  local_mocked_bindings(
+    upload_cloud_file = function(file, ...) written <<- readr::read_rds(file),
+    .package = "coasts"
+  )
+  export_dashboard_estimates(log_threshold = logger::FATAL)
+
+  expect_equal(written$district_totals$gaul_2_name, "Atauro")
+  # What coasts::export_collection_stats() reads per district: no GPS trips.
+  fleet <- written$fleet_estimates
+  expect_named(
+    fleet,
+    c("gaul_2_name", "date_month", "sample_total_trips", "sample_boats_tracked")
+  )
+  expect_equal(nrow(fleet), 0)
+  expect_s3_class(fleet$date_month, "POSIXct")
+})
+
+test_that("a reporting region and its GAUL name map both ways", {
+  regions <- c("Liquica", "Lautem", "Oecusse", "Dili", "Atauro")
+  geo <- tidyr::tibble(
+    gaul_1_name = c(peskas.timor.data.pipeline:::region_gaul_name(regions[1:4]), "Dili"),
+    gaul_2_name = c("Maubara", "Tutuala", "Nitibe", "Cristo Rei", "Atauro")
+  )
+  expect_equal(
+    peskas.timor.data.pipeline:::frame_reporting_region(geo)$reporting_region,
+    regions
+  )
 })

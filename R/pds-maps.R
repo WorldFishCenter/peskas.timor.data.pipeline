@@ -145,14 +145,7 @@ get_timor_boundaries <- function(log_threshold = logger::DEBUG) {
       package = "peskas.timor.data.pipeline"
     )) %>%
     dplyr::rename(region = .data$ADM1_EN) %>%
-    dplyr::mutate(
-      region = dplyr::case_when(
-        .data$region == "Laut\u00E9m" ~ "Lautem",
-        .data$region == "Liqui\u00E7\u00E1" ~ "Liquica",
-        .data$region == "Oecussi" ~ "Oecusse",
-        TRUE ~ .data$region
-      )
-    ) %>%
+    dplyr::mutate(region = gaul_region_name(.data$region)) %>%
     dplyr::filter(!.data$region %in% c("Ermera", "Aileu", "Atauro", "Dili")) %>%
     dplyr::bind_rows(timor_atauro) %>%
     dplyr::bind_rows(timor_dili) %>%
